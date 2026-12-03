@@ -1,0 +1,21 @@
+[package]
+name = "frankenphp-testext"
+description = "Test PHP extensions of upstream internal/testext, for the extension registration tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+frankenphp-sys.workspace = true
+
+[dev-dependencies]
+frankenphp = { path = "../frankenphp" }
+bytes.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+tokio.workspace = true
+
+[build-dependencies]
+cc = "1"
