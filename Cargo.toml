@@ -4,6 +4,7 @@ members = [
     "crates/frankenphp-sys",
     "crates/frankenphp",
     "crates/frankenphp-testext",
+    "crates/frankenphp-mercure",
 ]
 
 [workspace.package]
