@@ -1,0 +1,19 @@
+[package]
+name = "frankenphp-sys"
+description = "FFI bindings to the FrankenPHP C layer and libphp (ZTS, embed SAPI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+links = "php"
+build = "build.rs"
+
+[features]
+# Compiles the C test hooks (FRANKENPHP_TEST), used by the persistent zval tests.
+test-hooks = []
+
+[dependencies]
+libc.workspace = true
+
+[build-dependencies]
+cc = "1"

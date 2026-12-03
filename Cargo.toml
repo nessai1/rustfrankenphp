@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/frankenphp-sys",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+frankenphp-sys = { path = "crates/frankenphp-sys" }
+bytes = "1"
+crossbeam-channel = "0.5"
+flume = "0.11"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+libc = "0.2"
+parking_lot = "0.12"
+percent-encoding = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "macros", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[profile.dev]
+# A Rust panic must never unwind into the PHP C stack.
+panic = "abort"
+
+[profile.release]
+panic = "abort"
