@@ -1,0 +1,58 @@
+[package]
+name = "frankenphp-server"
+description = "HTTP server and CLI for the Rust port of FrankenPHP"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "frankenphp_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rustfrankenphp"
+path = "src/main.rs"
+
+[dependencies]
+frankenphp = { path = "../frankenphp" }
+frankenphp-mercure = { path = "../frankenphp-mercure" }
+# Direct dependency so that build.rs receives DEP_PHP_LIBDIR for the rpath.
+frankenphp-sys.workspace = true
+bytes.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+percent-encoding.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "macros", "time", "net", "signal", "fs", "io-util"] }
+tokio-util = { version = "0.7", features = ["io"] }
+hyper = { version = "1", features = ["server", "client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio", "server", "server-auto", "server-graceful", "service", "http1", "http2"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["compression-gzip", "compression-br", "compression-zstd"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-pki-types = { version = "1.9", features = ["std"] }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+humantime = "2"
+httpdate = "1"
+mime_guess = "2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# TLS-ALPN-01 certificate management (automatic HTTPS).
+rustls-acme = { version = "0.15.4", default-features = false, features = ["ring", "tls12", "webpki-roots"] }
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
+rcgen = "0.13"
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+parking_lot.workspace = true
+libc.workspace = true
+jsonwebtoken = { version = "10.3", default-features = false, features = ["rust_crypto", "use_pem"] }
+ring = "0.17"

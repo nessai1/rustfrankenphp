@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/frankenphp-sys",
     "crates/frankenphp",
+    "crates/frankenphp-server",
     "crates/frankenphp-testext",
     "crates/frankenphp-mercure",
 ]
