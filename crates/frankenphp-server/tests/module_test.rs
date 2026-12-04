@@ -65,6 +65,23 @@ async fn test_canonical_path_redirect_stays_on_same_origin() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn test_canonical_redirect_with_shorthand_try_files() {
+    // The Caddyfile expands `{path}` before `php_server` looks for the
+    // directory index candidate that enables the redirect.
+    let server = start(
+        "[[site]]\nlisten = [\"127.0.0.1:0\"]\nroot = \"{testdata}\"\n\
+         try_files = [\"{path}\", \"{path}/index.php\", \"/index.php\"]\n",
+    )
+    .await;
+    let addr = server.app().site_addrs(0)[0];
+
+    let resp = raw_get(addr, "/dirindex").await;
+    assert_eq!(resp.status, 308);
+    assert_eq!(resp.header("location"), Some("./dirindex/"));
+    server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn test_request_options_isolation() {
     let root = tempdir();
     for name in ["a", "b"] {

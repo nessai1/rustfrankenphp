@@ -88,6 +88,9 @@ impl PhpServer {
                     true,
                 ),
                 Some(try_files) => {
+                    // Caddyfile expands placeholder shorthands before the comparison.
+                    let try_files: Vec<String> =
+                        try_files.iter().map(|t| expand_shorthands(t)).collect();
                     let redirect = try_files.contains(&dir_index);
                     (try_files, redirect)
                 }
@@ -277,6 +280,14 @@ impl PhpServer {
 struct FileMatch {
     relative: String,
     remainder: String,
+}
+
+/// Replaces the Caddyfile placeholder shorthands with their full names.
+fn expand_shorthands(pattern: &str) -> String {
+    pattern
+        .replace("{path}", "{http.request.uri.path}")
+        .replace("{dir}", "{http.request.uri.path.dir}")
+        .replace("{file}", "{http.request.uri.path.file}")
 }
 
 /// Replaces the request path placeholders of a `try_files` entry.
