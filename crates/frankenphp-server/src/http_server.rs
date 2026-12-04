@@ -30,6 +30,7 @@ use crate::Error;
 use crate::admin::Admin;
 use crate::body::{self, Body};
 use crate::php_server::PhpServer;
+use crate::routes::NativeRoutes;
 
 /// Time a client gets to complete the TLS handshake.
 const TLS_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -46,6 +47,8 @@ pub(crate) struct Site {
     pub access_log: bool,
     /// Hub served on `/.well-known/mercure`, before PHP routing.
     pub mercure: Option<MercureMount>,
+    /// Rust handlers, before PHP routing.
+    pub routes: NativeRoutes,
 }
 
 /// A Mercure hub and the token ending its subscriptions when the hub is
@@ -385,9 +388,12 @@ async fn handle_site(site: &Site, req: Request<Incoming>) -> Response<Body> {
         return response;
     }
 
-    let response = match site.php.handle(req).await {
-        Some(response) => response,
-        None => body::status_response(StatusCode::NOT_FOUND, ""),
+    let response = match site.routes.find(&req) {
+        Some(handler) => handler.call(req).await,
+        None => match site.php.handle(req).await {
+            Some(response) => response,
+            None => body::status_response(StatusCode::NOT_FOUND, ""),
+        },
     };
 
     let response = if accept_encoding.is_empty() {

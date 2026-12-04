@@ -25,6 +25,7 @@ use crate::http_server::{
 };
 use crate::matcher::PathMatcher;
 use crate::php_server::{PhpServer, PhpServerOptions};
+use crate::routes::NativeRoutes;
 
 /// A running server. Dropping it does not stop PHP: call [`App::shutdown`].
 pub struct App {
@@ -39,6 +40,8 @@ pub(crate) struct Controller {
     config_path: Option<PathBuf>,
     /// Configuration files hidden from the file servers.
     hidden: Vec<String>,
+    /// Rust handlers answering before PHP on every site.
+    routes: NativeRoutes,
     /// Parent of the listener tokens: cancelled by the final shutdown.
     shutdown: CancellationToken,
     weak: Weak<Controller>,
@@ -133,11 +136,22 @@ impl App {
     /// Starts PHP and the listeners. `config_path` is hidden from the file
     /// servers and re-read on SIGHUP.
     pub async fn start(config: Config, config_path: Option<&Path>) -> Result<Self, Error> {
+        Self::start_with_routes(config, config_path, NativeRoutes::default()).await
+    }
+
+    /// Like [`App::start`], with Rust handlers that answer their paths
+    /// before PHP on every site. They are kept across reloads.
+    pub async fn start_with_routes(
+        config: Config,
+        config_path: Option<&Path>,
+        routes: NativeRoutes,
+    ) -> Result<Self, Error> {
         let ctl = Arc::new_cyclic(|weak| Controller {
             state: tokio::sync::Mutex::new(None),
             snapshot: RwLock::new(Snapshot::default()),
             config_path: config_path.map(Path::to_path_buf),
             hidden: hidden_config_files(config_path),
+            routes,
             shutdown: CancellationToken::new(),
             weak: weak.clone(),
         });
@@ -303,7 +317,12 @@ impl Controller {
             }
         };
 
-        let (mut php_config, sites) = build(&config, &self.hidden, hub.as_ref().map(|h| &h.1))?;
+        let (mut php_config, sites) = build(
+            &config,
+            &self.hidden,
+            &self.routes,
+            hub.as_ref().map(|h| &h.1),
+        )?;
         if let Some(metrics) = &metrics {
             php_config.metrics = Some(metrics.clone() as Arc<dyn frankenphp::Metrics>);
         }
@@ -717,6 +736,7 @@ fn site_name(site: &SiteConfig) -> String {
 fn build(
     config: &Config,
     hidden: &[String],
+    routes: &NativeRoutes,
     hub: Option<&MercureMount>,
 ) -> Result<(frankenphp::Config, Vec<Arc<Site>>), Error> {
     let global = &config.frankenphp;
@@ -833,6 +853,7 @@ fn build(
             hosts: site.hosts.clone(),
             compression: site.compression.unwrap_or(true),
             access_log: site.access_log,
+            routes: routes.clone(),
             mercure: hub.filter(|_| site.mercure_enabled(config)).cloned(),
         }));
     }

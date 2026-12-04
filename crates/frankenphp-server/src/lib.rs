@@ -13,9 +13,11 @@ mod http_server;
 pub mod logging;
 pub mod matcher;
 pub mod php_server;
+pub mod routes;
 
 pub use app::App;
 pub use config::Config;
+pub use routes::NativeRoutes;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

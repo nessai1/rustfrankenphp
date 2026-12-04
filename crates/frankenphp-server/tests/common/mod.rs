@@ -62,6 +62,13 @@ pub async fn start(toml: &str) -> TestServer {
 }
 
 pub async fn try_start(toml: &str) -> Result<TestServer, frankenphp_server::Error> {
+    try_start_with_routes(toml, frankenphp_server::NativeRoutes::default()).await
+}
+
+pub async fn try_start_with_routes(
+    toml: &str,
+    routes: frankenphp_server::NativeRoutes,
+) -> Result<TestServer, frankenphp_server::Error> {
     setup();
     let guard = RUNTIME_LOCK.lock();
 
@@ -70,7 +77,7 @@ pub async fn try_start(toml: &str) -> Result<TestServer, frankenphp_server::Erro
         toml.push_str("\n[admin]\nlisten = \"127.0.0.1:0\"\n");
     }
     let config = Config::from_toml_str(&toml)?;
-    let app = App::start(config, None).await?;
+    let app = App::start_with_routes(config, None, routes).await?;
 
     Ok(TestServer {
         app: Some(app),
