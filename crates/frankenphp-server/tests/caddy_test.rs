@@ -1335,6 +1335,68 @@ async fn test_opcache_reset() {
     server.stop().await;
 }
 
+/// opcache_reset() reboots PHP while the autoscaler adds threads: a thread
+/// booted during the reboot must not start before the main thread is back.
+#[tokio::test(flavor = "multi_thread")]
+async fn test_opcache_reset_while_autoscaling() {
+    let server = start(
+        r#"
+        [frankenphp]
+        num_threads = 1
+        max_threads = 12
+        [frankenphp.php_ini]
+        "opcache.enable" = "1"
+        max_execution_time = "30s"
+
+        [[site]]
+        listen = ["127.0.0.1:0"]
+        root = "{testdata}"
+        "#,
+    )
+    .await;
+
+    let (_, body) = server
+        .get(&server.url(0, "/ini.php?key=opcache.enable"))
+        .await;
+    if body == "opcache.enable:" {
+        eprintln!("OPcache is not loaded, skipping");
+        server.stop().await;
+        return;
+    }
+
+    let mut tasks = Vec::new();
+    for i in 0..300 {
+        if i % 20 == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let client = server.client.clone();
+        let base = server.url(0, "");
+        tasks.push(tokio::spawn(async move {
+            let (path, expected) = if i % 15 == 0 {
+                ("/opcache_reset.php".to_owned(), "opcache reset done".to_owned())
+            } else {
+                (
+                    "/sleep.php?sleep=20&work=1000".to_owned(),
+                    "slept for 20 ms and worked for 1000 iterations".to_owned(),
+                )
+            };
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            assert_eq!(body, expected);
+        }));
+    }
+    for t in tasks {
+        t.await.unwrap();
+    }
+    server.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn test_log() {
     let server = start(

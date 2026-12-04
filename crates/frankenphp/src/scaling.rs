@@ -98,8 +98,17 @@ fn upscale_loop(rt: &Arc<Runtime>, requests: &Receiver<Option<Arc<Worker>>>, sto
             None => Handler::Regular,
         };
 
-        match rt.add_thread(handler) {
-            Ok(thread) => {
+        let added = {
+            let _scaling = crate::runtime::SCALING.lock();
+            if rt.is_accepting() {
+                Some(rt.add_thread(handler))
+            } else {
+                None
+            }
+        };
+        match added {
+            None => continue,
+            Some(Ok(thread)) => {
                 thread.autoscaled.store(true, Ordering::Relaxed);
                 tracing::debug!(
                     thread = thread.index,
@@ -107,7 +116,7 @@ fn upscale_loop(rt: &Arc<Runtime>, requests: &Receiver<Option<Arc<Worker>>>, sto
                     "upscaling"
                 );
             }
-            Err(e) => tracing::debug!(error = %e, "cannot scale up"),
+            Some(Err(e)) => tracing::debug!(error = %e, "cannot scale up"),
         }
 
         // Requests queued while this thread was added asked for the same thing.
@@ -123,6 +132,7 @@ fn downscale_loop(rt: &Arc<Runtime>, stop: &Receiver<()>) {
             _ => return,
         }
 
+        let _scaling = crate::runtime::SCALING.lock();
         let mut stopped = 0;
         for thread in rt.threads() {
             if stopped >= MAX_TERMINATION_COUNT {

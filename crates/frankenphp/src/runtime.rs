@@ -284,6 +284,11 @@ static REGULAR_POOL: std::sync::LazyLock<Arc<crate::pool::Pool>> = std::sync::La
 /// Serializes init, shutdown and restarts.
 static LIFECYCLE: Mutex<()> = Mutex::new(());
 
+/// Held by the autoscaler while it adds or removes a thread, and by a reboot
+/// for its whole duration (upstream `scalingMu`): a thread booted while the
+/// main PHP thread restarts would use the TSRM state being torn down.
+pub(crate) static SCALING: Mutex<()> = Mutex::new(());
+
 pub(crate) fn runtime() -> Option<Arc<Runtime>> {
     RUNTIME.read().clone()
 }
@@ -962,6 +967,8 @@ pub fn restart_workers() -> bool {
 }
 
 fn reboot_all_threads(rt: &Arc<Runtime>) -> bool {
+    // No scaling while rebooting.
+    let _scaling = SCALING.lock();
     let threads = rt.threads();
 
     // Stop every OS thread, keeping its handler.
