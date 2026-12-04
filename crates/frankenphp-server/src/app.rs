@@ -845,6 +845,7 @@ fn build(
                 worker_matches,
                 body_timeout: (!body_timeout.is_zero()).then_some(body_timeout),
                 max_body_size: site.max_body_size.map(|s| s.0),
+                no_php: site.no_php.clone(),
             },
         );
 
@@ -854,6 +855,7 @@ fn build(
             compression: site.compression.unwrap_or(true),
             access_log: site.access_log,
             routes: routes.clone(),
+            deny: PathMatcher::new(&site.deny),
             mercure: hub.filter(|_| site.mercure_enabled(config)).cloned(),
         }));
     }

@@ -38,6 +38,8 @@ pub struct PhpServer {
     file_server: Option<FileServer>,
     body_timeout: Option<Duration>,
     max_body_size: Option<u64>,
+    /// Paths where scripts are not executed.
+    no_php: PathMatcher,
 }
 
 struct Rewrite {
@@ -56,6 +58,8 @@ pub struct PhpServerOptions {
     pub worker_matches: Vec<String>,
     pub body_timeout: Option<Duration>,
     pub max_body_size: Option<u64>,
+    /// Path patterns where PHP is never executed.
+    pub no_php: Vec<String>,
 }
 
 impl PhpServer {
@@ -113,6 +117,7 @@ impl PhpServer {
             file_server: options.file_server,
             body_timeout: options.body_timeout,
             max_body_size: options.max_body_size,
+            no_php: PathMatcher::new(&options.no_php),
         }
     }
 
@@ -187,6 +192,9 @@ impl PhpServer {
 
         // 4. PHP route
         if self.php_paths.matches(&path, req.uri().path()) {
+            if self.no_php.matches(&path, req.uri().path()) {
+                return Some(body::status_response(StatusCode::FORBIDDEN, ""));
+            }
             return Some(self.php(req, original_uri).await);
         }
 

@@ -378,6 +378,15 @@ pub struct SiteConfig {
     /// `true` for the default patterns, a list of glob patterns, or a table
     /// with `topic` and `watch`.
     pub hot_reload: Option<HotReloadValue>,
+    /// Path patterns answered with 403 before any other route, like the
+    /// `deny` rules of an nginx or Apache configuration. Matched
+    /// case-insensitively on the cleaned request path (`/bitrix/modules/*`).
+    #[serde(default)]
+    pub deny: Vec<String>,
+    /// Path patterns where PHP is never executed: a request whose script
+    /// resolves under them is answered with 403 (upload directories).
+    #[serde(default)]
+    pub no_php: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -419,6 +428,8 @@ impl SiteConfig {
             protocols: None,
             mercure: None,
             hot_reload: None,
+            deny: Vec::new(),
+            no_php: Vec::new(),
         }
     }
 

@@ -29,6 +29,7 @@ use tower_http::compression::predicate::{NotForContentType, Predicate, SizeAbove
 use crate::Error;
 use crate::admin::Admin;
 use crate::body::{self, Body};
+use crate::matcher::PathMatcher;
 use crate::php_server::PhpServer;
 use crate::routes::NativeRoutes;
 
@@ -49,6 +50,8 @@ pub(crate) struct Site {
     pub mercure: Option<MercureMount>,
     /// Rust handlers, before PHP routing.
     pub routes: NativeRoutes,
+    /// Paths answered with 403 before any other route.
+    pub deny: PathMatcher,
 }
 
 /// A Mercure hub and the token ending its subscriptions when the hub is
@@ -388,12 +391,16 @@ async fn handle_site(site: &Site, req: Request<Incoming>) -> Response<Body> {
         return response;
     }
 
-    let response = match site.routes.find(&req) {
-        Some(handler) => handler.call(req).await,
-        None => match site.php.handle(req).await {
-            Some(response) => response,
-            None => body::status_response(StatusCode::NOT_FOUND, ""),
-        },
+    let response = if site.deny.matches_raw(req.uri().path()) {
+        body::status_response(StatusCode::FORBIDDEN, "")
+    } else {
+        match site.routes.find(&req) {
+            Some(handler) => handler.call(req).await,
+            None => match site.php.handle(req).await {
+                Some(response) => response,
+                None => body::status_response(StatusCode::NOT_FOUND, ""),
+            },
+        }
     };
 
     let response = if accept_encoding.is_empty() {

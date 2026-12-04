@@ -123,6 +123,8 @@ tls = { cert = "cert.pem", key = "key.pem" }
 #                  directory_url = "https://acme-v02.api.letsencrypt.org/directory" } }
 mercure = true              # default true when [mercure] is set
 hot_reload = true           # or ["src/**/*.php"], or { topic = "...", watch = [...] }
+deny = ["/private/*"]       # Caddy path patterns answered with 403 before any route
+no_php = ["/uploads/*"]     # 403 instead of running a script resolved under these paths
 
 [[site.workers]]            # site worker, path relative to the site root
 file = "worker.php"
@@ -146,6 +148,12 @@ Each site applies the `php_server` route list of upstream `parsePhpServer`:
 4. PHP for `*.php` and `*.php/*` paths of each split extension, with the
    original URI as `REQUEST_URI`;
 5. the static file server for other paths, and 404 for `.php` sources.
+
+Two options of this server, not present upstream, add access rules to the
+list: `deny` answers matching request paths with 403 before any route,
+including native Rust routes; `no_php` answers with 403 when the script to run
+(step 4, after the `try_files` rewrite) is under a matching path. Both use the
+Caddy path matcher: case-insensitive, on the cleaned and decoded path.
 
 The static file server sends `ETag` and `Last-Modified`, answers
 conditional requests (`If-Match`, `If-None-Match`, `If-Modified-Since`,
